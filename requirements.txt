@@ -1,0 +1,10 @@
+# Versions installed in the environments where the tests were run.
+numpy>=2.0
+scipy>=1.13
+torch>=2.11
+transformers>=5.17
+pyarrow>=15
+matplotlib>=3.8
+pytest>=8
+# Only for the FineWeb corpus option (network access).
+datasets>=3.0

@@ -1,0 +1,9 @@
+results/
+data/
+figures/
+__pycache__/
+*.pyc
+.pytest_cache/
+.cache/
+*.npy
+*.npz
