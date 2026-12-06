@@ -54,7 +54,7 @@ partly reproduced, with the failing measurement named.
 | Features | crosscoder of 10 million features | public SAEs | no dictionary features. Probes, PCA, and means only |
 | Line widths | k = 15, 20, …, 150 (set unverified) | 150 only | k = 20, 30, …, 150 (14 widths) |
 | Wrapping | last word boundary at or before k | `textwrap` defaults (long words broken, breaks at hyphens) | `textwrap` without breaking long words or hyphens. Documents with a word longer than k are dropped at that k |
-| Corpus | not named | FineWeb, first 1,000 documents without newlines | FineWeb (network) or a local text file. The cached wikitext-2 test split is a fallback with its "@" markers replaced |
+| Corpus | not named | FineWeb, first 1,000 documents without newlines | FineWeb by default, read from the local shard `data/fineweb/sample/10BT/000_00000.parquet` when it exists (first 10,000 documents of at least 1,500 characters before filtering by line count). The cached wikitext-2 test split, with its "@" markers replaced, and local text files are alternatives |
 | Probe score | R² (fit and test sets not stated) | in-sample OLS R² | held-out ridge R², grouped 5-fold cross-validation by document, and in-sample OLS R² on the same tokens |
 | Position encoding | not described | not analysed | rotary. QK maps are computed without rotation and with the rotation at the median break-to-newline distance |
 | Causal tests | ablation and patching | none | subspace ablation, mean patching, rotation along the manifold, head ablation |

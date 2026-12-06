@@ -19,8 +19,8 @@ from lbm import data as D
 
 def add_args(p: argparse.ArgumentParser) -> None:
     K.add_common(p)
-    p.add_argument("--corpus", default="wikitext",
-                   help='"wikitext" (cached, fallback), "fineweb:<n_docs>" (needs network), or a text file')
+    p.add_argument("--corpus", default="fineweb:10000",
+                   help='"fineweb:<n_docs>" (local shard if present, else the Hub), "wikitext" (cached fallback), or a text file')
     p.add_argument("--docs-per-set", type=int, default=C.DOCS_PER_SET)
     p.add_argument("--n-sets", type=int, default=C.N_SETS)
     p.add_argument("--behavior-docs", type=int, default=C.BEHAVIOR_DOCS)
