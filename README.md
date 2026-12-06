@@ -65,8 +65,17 @@ partly reproduced, with the failing measurement named.
 pip install -r requirements.txt
 ```
 
+On the development machine, the code runs in the conda environment `lbm`.
+The environment is a clone of the environment `esr`,
+with pytest added. Its versions are numpy 2.5.3, scipy 1.18.1, torch 2.11.0 (CUDA 12.8),
+transformers 5.17.0, pyarrow 25.0.1, matplotlib 3.11.2, datasets 5.0.1, and pytest 9.2.0.
+
+```
+conda activate lbm
+```
+
 The model weights are read from the local Hugging Face cache with `local_files_only=True`.
-Qwen2.5-1.5B and Qwen2.5-7B are cached on the development machine. Qwen3-1.7B-Base is not.
+Qwen2.5-1.5B, Qwen2.5-7B, and Qwen3-1.7B-Base are cached on the development machine.
 
 ## Entry point
 

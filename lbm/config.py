@@ -9,7 +9,7 @@ MAIN_MODEL = "Qwen/Qwen2.5-1.5B"
 MODELS = {
     "Qwen/Qwen2.5-1.5B": dict(n_layers=28, n_heads=12, n_kv_heads=2, d_model=1536),
     "Qwen/Qwen2.5-7B": dict(n_layers=28, n_heads=28, n_kv_heads=4, d_model=3584),
-    # Not cached. The shape is unverified until its config.json is read.
+    # Shape read from the cached config.json.
     "Qwen/Qwen3-1.7B-Base": dict(n_layers=28, n_heads=16, n_kv_heads=8, d_model=2048),
 }
 
