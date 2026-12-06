@@ -95,9 +95,9 @@ def main(args) -> None:
         resid_max[l] = float((Cm / np.linalg.norm(Cm, axis=1, keepdims=True)
                               @ (Wm / np.linalg.norm(Wm, axis=1, keepdims=True)).T).max())
         att = layers[l].self_attn
-        g = layers[l].input_layernorm.weight.float().cpu().numpy()
-        Wq = att.q_proj.weight.float().cpu().numpy()
-        Wk = att.k_proj.weight.float().cpu().numpy()
+        g = layers[l].input_layernorm.weight.detach().float().cpu().numpy()
+        Wq = att.q_proj.weight.detach().float().cpu().numpy()
+        Wk = att.k_proj.weight.detach().float().cpu().numpy()
         for h in range(nh):
             for name, off in (("content", None), ("rope", offset)):
                 Cmat = H.qk_cosine(Cm, Wm, Wq, Wk, g, h, nh, nkv, hd, off, theta)
