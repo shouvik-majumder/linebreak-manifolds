@@ -139,3 +139,18 @@ def test_heads_stage(collected, monkeypatch):
     for l in abl["ablated_layers"]:
         r = abl["candidates"][f"L{l}"]
         assert len(r["null"]) == 3 and np.isfinite(r["drop_break"])
+
+
+def test_figures_stage(collected):
+    tok, model, data_dir, out_dir = collected
+    fig_dir = out_dir / "figures"
+    fig_dir.mkdir(exist_ok=True)
+    (fig_dir / "qk_L99_H99.png").write_bytes(b"")         # figure of a head from an earlier run
+    sweep = [{"layer": l, "ridge_r2": 0.5, "ols_in_sample_r2": 0.6} for l in range(4)]
+    (out_dir / "manifold" / "sweep.json").write_text(json.dumps(sweep))
+    mod, args = stage("figures", common(data_dir, out_dir) + ["--behavior-widths", "20"])
+    mod.main(args)
+    tw = json.loads((out_dir / "heads" / "qk_twist.json").read_text())
+    top = sorted([k for k in tw if k.endswith("_rope")], key=lambda k: -tw[k]["max"])[:6]
+    expected = {f"qk_{k[:-len('_rope')]}.png" for k in top}
+    assert {p.name for p in fig_dir.glob("qk_L*_H*.png")} == expected

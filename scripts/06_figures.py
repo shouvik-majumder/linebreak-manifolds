@@ -5,7 +5,8 @@
     manifold_L<l>.png   PCA spectrum, cosine matrix of the count means, and offset profile on the
                         offsets of the ringing index (M3)
     qk_L<l>_H<h>.png    QK cosine matrices of the six heads with the largest maximum cosine after
-                        rotation, with and without rotation (M5)
+                        rotation, with and without rotation (M5). Existing qk_L*_H*.png files
+                        are removed first
 
 Each panel is drawn only if its input file exists.
 """
@@ -82,9 +83,12 @@ def main(args) -> None:
     if f.exists() and t.exists():
         z, tw = np.load(f), json.loads(t.read_text())
         top = sorted([k for k in tw if k.endswith("_rope")], key=lambda k: -tw[k]["max"])[:6]
+        # the selected heads change between runs, so figures of heads outside `top` are removed
+        for old in fig_dir.glob("qk_L*_H*.png"):
+            old.unlink()
         for key in top:
             stem = key[:-len("_rope")]
-            fig, axs = plt.subplots(1, 2, figsize=(8, 3.5))
+            fig, axs = plt.subplots(1, 2, figsize=(8, 3.5), layout="constrained")
             for ax, name in zip(axs, ("content", "rope")):
                 im = ax.imshow(z[f"{stem}_{name}"], aspect="auto", cmap="RdBu_r", vmin=-1, vmax=1,
                                extent=[args.widths[0], args.widths[-1], C.MAX_COUNT, 1])
