@@ -1,7 +1,9 @@
 """Null distributions for shape statistics and causal effects.
 
     matched_gaussian    points drawn from a Gaussian with the covariance of the means, adapted
-                        from `matched_gaussian_null` in `circular-features/cf/geometry.py`
+                        from `matched_gaussian_null` in `circular-features/cf/geometry.py`. The
+                        draws are independent, so that row order carries no information and the
+                        offset profile of their cosine matrix is flat up to sampling noise
     smooth_monotone     a smooth curve whose coordinates are monotone in count, so that it has
                         curvature and no oscillation (specification, Nulls and error bars)
     random_subspace     random orthonormal k-dimensional subspaces of the activation space
@@ -49,10 +51,13 @@ def smooth_monotone(M: np.ndarray, rng: np.random.Generator, n_dims: int = 6,
     return p["mean"] + np.stack(coords, axis=1) @ p["basis"].T
 
 
-def shape_null(M: np.ndarray, kind: str, n_draws: int = 200, n_pcs: int = 6, seed: int = 0) -> dict:
+def shape_null(M: np.ndarray, kind: str, n_draws: int = 200, n_pcs: int = 6, seed: int = 0,
+               min_pairs: int | None = None) -> dict:
     """Distribution of the top-n PC variance and of the ringing statistics under a null.
 
-    Returns arrays of the statistic over draws and their 2.5 and 97.5 percentiles.
+    Each draw has as many rows as M, so that its ringing index uses the same offsets as the
+    index of M (`geometry.ringing_index`). Returns arrays of the statistic over draws and their
+    2.5 and 97.5 percentiles.
     """
     rng = np.random.default_rng(seed)
     gen = {"gaussian": matched_gaussian, "monotone": smooth_monotone}[kind]
@@ -60,12 +65,27 @@ def shape_null(M: np.ndarray, kind: str, n_draws: int = 200, n_pcs: int = 6, see
     for _ in range(n_draws):
         G = gen(M, rng)
         pcv.append(float(pca(G)["explained"][:n_pcs].sum()))
-        r = ringing_index(cosine_matrix(G))
+        r = ringing_index(cosine_matrix(G), min_pairs=min_pairs)
         mins.append(r["min"]); rises.append(r["rise"])
     out = {"pc_variance": np.array(pcv), "ring_min": np.array(mins), "ring_rise": np.array(rises)}
     out["ranges"] = {k: (float(np.percentile(v, 2.5)), float(np.percentile(v, 97.5)))
                      for k, v in out.items()}
     return out
+
+
+def ringing_vs_null(ring: dict, null: dict) -> dict:
+    """Position of a ringing index among the draws of `shape_null`.
+
+    p_rise is the fraction of draws, with the observed index counted as one draw, whose rise is
+    at least the observed rise. p_min is the same fraction for a minimum at most the observed
+    minimum. `rise_above` states that the observed rise exceeds the 97.5th percentile of the null
+    rise, the criterion of C1.
+    """
+    n = len(null["ring_rise"])
+    return {"p_rise": float((1 + np.sum(null["ring_rise"] >= ring["rise"])) / (n + 1)),
+            "p_min": float((1 + np.sum(null["ring_min"] <= ring["min"])) / (n + 1)),
+            "rise_above": bool(ring["rise"] > null["ranges"]["ring_rise"][1]),
+            "min_below": bool(ring["min"] < null["ranges"]["ring_min"][0])}
 
 
 def random_subspace(d: int, k: int, rng: np.random.Generator) -> np.ndarray:
@@ -86,7 +106,12 @@ def pc_band_subspace(M: np.ndarray, i: int, j: int) -> np.ndarray:
 
 def random_heads(n_heads: int, k: int, n_draws: int, exclude: list[int] | None = None,
                  seed: int = 0) -> list[list[int]]:
-    """`n_draws` sets of k distinct heads of one layer, drawn from heads not in `exclude`."""
+    """`n_draws` sets of k distinct heads of one layer, drawn from heads not in `exclude`.
+
+    When fewer than k heads remain after the exclusion, the sets are drawn from all heads.
+    """
     rng = np.random.default_rng(seed)
     pool = [h for h in range(n_heads) if h not in set(exclude or [])]
+    if len(pool) < k:
+        pool = list(range(n_heads))
     return [sorted(rng.choice(pool, size=k, replace=False).tolist()) for _ in range(n_draws)]

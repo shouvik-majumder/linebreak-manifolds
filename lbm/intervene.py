@@ -11,6 +11,15 @@ outputs) and return a tensor of the same shape. P is an orthonormal basis [d, k]
                         centre, identity elsewhere (I3)
     ablate_heads        replacement of the outputs of selected heads by their means (I4)
     displacement        mean L2 norm of the change, so that conditions can be matched by size
+    match_norm          rescaling of a displacement to the norm of a reference displacement
+
+The batched forms apply a different edit to each element of a batch whose elements are copies of
+one sequence, so that several conditions are evaluated in one forward pass:
+
+    ablate_subspaces    zero- or mean-ablation of a different subspace per batch element
+    ablate_head_sets    mean-ablation of a different set of heads per batch element
+    add_deltas          addition of a different displacement per batch element and position
+    rotate_batched      rotation by a different angle per batch element inside one plane
 
 `position_edit` restricts any of these to selected token positions and returns a function for
 `model.Hooks.edit_blocks` or `model.Hooks.edit_heads`. The rotation follows `rotation_matrix`
@@ -78,6 +87,71 @@ def ablate_heads(z: torch.Tensor, heads: Sequence[int], head_dim: int, head_mean
 def displacement(before: torch.Tensor, after: torch.Tensor) -> float:
     """Mean L2 norm of after - before over all leading dimensions."""
     return float((after - before).float().norm(dim=-1).mean())
+
+
+def match_norm(delta: np.ndarray, ref_norm: np.ndarray | float) -> np.ndarray:
+    """Rescale delta [..., d] so that its L2 norm along the last axis equals `ref_norm`.
+
+    A zero delta stays zero. Used to match the I2 control to the size of the rank-6 patch.
+    """
+    n = np.linalg.norm(delta, axis=-1, keepdims=True)
+    ref = np.asarray(ref_norm, dtype=np.float64)[..., None] if np.ndim(ref_norm) else ref_norm
+    return np.where(n > 0, delta * (ref / np.maximum(n, 1e-30)), 0.0)
+
+
+def ablate_subspaces(h: torch.Tensor, Ps, mean=None, start: int = 1) -> torch.Tensor:
+    """Batched `ablate_subspace`: element b of h [B, T, d] loses its component in span(Ps[b]).
+
+    Ps [B, d, k]. Positions before `start` are left unchanged (position 0 is the attention sink
+    of `lbm.collect`). With `mean` [d], the component is set to that of the mean.
+    """
+    P = _t(Ps, h)
+    x = h[:, start:].float()
+    ref = x if mean is None else x - _t(mean, x)
+    proj = torch.einsum("btk,bdk->btd", torch.einsum("btd,bdk->btk", ref, P.float()), P.float())
+    out = h.clone()
+    out[:, start:] = (x - proj).to(h.dtype)
+    return out
+
+
+def ablate_head_sets(z: torch.Tensor, masks, head_dim: int, head_mean, start: int = 1) -> torch.Tensor:
+    """Batched `ablate_heads`: in element b of z [B, T, n_heads * head_dim], the heads with
+    masks[b, h] True are replaced by the same slices of `head_mean`. Positions before `start`
+    are left unchanged."""
+    B, T, D = z.shape
+    nh = D // head_dim
+    m = torch.as_tensor(masks, device=z.device, dtype=torch.bool)[:, None, :, None]
+    mean = _t(head_mean, z).view(1, 1, nh, head_dim)
+    zz = z.view(B, T, nh, head_dim)
+    out = z.clone().view(B, T, nh, head_dim)
+    out[:, start:] = torch.where(m, mean, zz[:, start:])
+    return out.view(B, T, D)
+
+
+def add_deltas(h: torch.Tensor, deltas, record: list | None = None) -> torch.Tensor:
+    """h [B, T, d] + deltas [B, T, d]. With `record`, appends the per-element mean norm [B]."""
+    d = _t(deltas, h)
+    out = h + d
+    if record is not None:
+        record.append(d.float().norm(dim=-1).mean(1).cpu().numpy())
+    return out
+
+
+def rotate_batched(h: torch.Tensor, u, v, centre, thetas, record: list | None = None) -> torch.Tensor:
+    """Rotate element b of h [B, T, d] by thetas[b] inside span(u, v) around `centre`.
+
+    Equivalent to `rotate_in_plane` with `rotation_matrix(u, v, thetas[b])`, computed from the
+    two plane coordinates without forming d x d matrices.
+    """
+    x = h.float()
+    u, v, c = _t(u, x), _t(v, x), _t(centre, x)
+    th = torch.as_tensor(thetas, device=x.device, dtype=x.dtype)[:, None, None]
+    a, b = (x - c) @ u, (x - c) @ v
+    a, b = a[..., None], b[..., None]
+    d = (a * torch.cos(th) - b * torch.sin(th) - a) * u + (a * torch.sin(th) + b * torch.cos(th) - b) * v
+    if record is not None:
+        record.append(d.norm(dim=-1).mean(1).cpu().numpy())
+    return (x + d).to(h.dtype)
 
 
 def position_edit(fn: Callable[[torch.Tensor], torch.Tensor],

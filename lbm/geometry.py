@@ -44,20 +44,39 @@ def cosine_matrix(A: np.ndarray, B: np.ndarray | None = None, centre: bool = Tru
     return An @ Bn.T
 
 
-def offset_profile(C: np.ndarray) -> np.ndarray:
-    """Mean of a square similarity matrix along each diagonal offset d = 0 ... n - 1."""
+def offset_profile(C: np.ndarray, max_offset: int | None = None) -> np.ndarray:
+    """Mean of a square similarity matrix along each diagonal offset d = 0 ... max_offset.
+
+    `max_offset` defaults to n - 1.
+    """
     n = len(C)
-    return np.array([np.mean(np.diagonal(C, offset=d)) for d in range(n)])
+    m = n - 1 if max_offset is None else min(max_offset, n - 1)
+    return np.array([np.mean(np.diagonal(C, offset=d)) for d in range(m + 1)])
 
 
-def ringing_index(C: np.ndarray, min_rise: float = 0.1) -> dict:
+def ringing_max_offset(n: int, min_pairs: int | None = None) -> int:
+    """Largest offset d whose diagonal of an n x n matrix holds at least `min_pairs` pairs.
+
+    The diagonal at offset d holds n - d pairs. `min_pairs` defaults to max(10, ceil(n / 5)), so
+    that every value of the offset profile is a mean over at least a fifth of the counts. At
+    n = 150 this gives offsets 0 ... 120.
+    """
+    if min_pairs is None:
+        min_pairs = max(10, int(np.ceil(n / 5)))
+    return max(n - min_pairs, 1)
+
+
+def ringing_index(C: np.ndarray, min_rise: float = 0.1, min_pairs: int | None = None) -> dict:
     """Ringing statistics of a similarity matrix (specification, criteria table for C1).
 
-    The offset profile p(d) is the mean of C along diagonal d. The index reports the minimum of
-    p, the offset at which it occurs, and the largest rise of p after that minimum. The matrix
-    rings when the minimum is negative and the rise is at least `min_rise`.
+    The offset profile p(d) is the mean of C along diagonal d, for the offsets that hold at least
+    `min_pairs` pairs (`ringing_max_offset`). The index reports the minimum of p, the offset at
+    which it occurs, and the largest rise of p after that minimum. The matrix rings when the
+    minimum is negative and the rise is at least `min_rise`. Matrices of the same size have the
+    same offset range, so that the statistic of the data and of a null are computed on the same
+    offsets.
     """
-    p = offset_profile(C)
+    p = offset_profile(C, ringing_max_offset(len(C), min_pairs))
     d_min = int(np.argmin(p))
     rise = float(np.max(p[d_min:]) - p[d_min]) if d_min < len(p) - 1 else 0.0
     return {"profile": p, "min": float(p[d_min]), "argmin": d_min, "rise": rise,

@@ -72,7 +72,9 @@ def test_onevsrest_probe():
 
 
 def test_ringing_present_on_multi_turn_helix():
-    M, _ = helix(2.0)
+    # 1.5 turns: the first trough of the offset profile lies at offset 50 and the second at 150,
+    # outside the offsets 0 ... 120 of the index, so that the global minimum is the first trough
+    M, _ = helix(1.5)
     r = G.ringing_index(G.cosine_matrix(M))
     assert r["min"] < 0 and r["rise"] > 0.5 and r["rings"]
 

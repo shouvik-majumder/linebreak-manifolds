@@ -2,8 +2,10 @@
 
     behavior.png        P("\\n") at break points by line index, one curve per width (M1)
     sweep.png           held-out ridge R^2 and in-sample OLS R^2 by layer (M2)
-    manifold_L<l>.png   PCA spectrum, cosine matrix of the count means, and offset profile (M3)
-    qk_L<l>_H<h>.png    QK cosine matrices of the candidate heads, with and without rotation (M5)
+    manifold_L<l>.png   PCA spectrum, cosine matrix of the count means, and offset profile on the
+                        offsets of the ringing index (M3)
+    qk_L<l>_H<h>.png    QK cosine matrices of the six heads with the largest maximum cosine after
+                        rotation, with and without rotation (M5)
 
 Each panel is drawn only if its input file exists.
 """
@@ -71,7 +73,7 @@ def main(args) -> None:
             axs[0].set_ylabel("explained variance ratio")
             im = axs[1].imshow(Cm, cmap="RdBu_r", vmin=-1, vmax=1); fig.colorbar(im, ax=axs[1])
             axs[1].set_title("cos(mu_i, mu_j)")
-            axs[2].plot(G.offset_profile(Cm)); axs[2].axhline(0, color="k", lw=0.5)
+            axs[2].plot(G.ringing_index(Cm)["profile"]); axs[2].axhline(0, color="k", lw=0.5)
             axs[2].set_xlabel("offset i - j"); axs[2].set_ylabel("mean cosine")
             fig.tight_layout(); fig.savefig(fig_dir / f"manifold_L{l}.png", dpi=150); plt.close(fig)
 

@@ -7,7 +7,9 @@ Reads the outputs of the collect stage and writes results/<model>/manifold/:
                     variance split, 150-way probe RMSE, residual-stream count-width cosine maximum
     bases.npz       per selected layer: pooled count means, PCA basis, grand mean, width means
 
-This stage needs the activations of the collect stage and has not been run.
+The ringing index and its nulls use the offsets whose diagonal holds at least `--ring-min-pairs`
+pairs (default: a fifth of the counts, `geometry.ringing_max_offset`). The first token of each
+document is excluded from all statistics (`lbm.collect.count_mask`).
 """
 from __future__ import annotations
 
@@ -31,6 +33,8 @@ def add_args(p: argparse.ArgumentParser) -> None:
                    help="lowest count of the manifold. The replication omits counts below 20")
     p.add_argument("--angle-widths", type=int, nargs="+", default=[40, 80, 120])
     p.add_argument("--n-null", type=int, default=200)
+    p.add_argument("--ring-min-pairs", type=int, default=None,
+                   help="smallest number of pairs per offset of the ringing profile")
 
 
 def gather(out_dir, data_dir, widths, kind: str, layer: int):
@@ -40,7 +44,9 @@ def gather(out_dir, data_dir, widths, kind: str, layer: int):
         d = out_dir / f"k{k}"
         idx = np.load(d / f"{kind}_index.npy")
         tab = K.load_table(data_dir, k)
-        Xs.append(np.load(d / f"{kind}_L{layer}.npy").astype(np.float32))
+        keep = tab["pos"][idx] > 0                     # first token of a document (collect.count_mask)
+        idx = idx[keep]
+        Xs.append(np.load(d / f"{kind}_L{layer}.npy").astype(np.float32)[keep])
         ys.append(tab["count"][idx]); ks.append(tab["width"][idx]); docs.append(tab["doc"][idx])
     return np.concatenate(Xs), np.concatenate(ys), np.concatenate(ks), np.concatenate(docs)
 
@@ -71,14 +77,17 @@ def main(args) -> None:
         keep = nums[counts].sum(1) > 0
         M, cs = M[keep], counts[keep]
         pc = G.pca(M, C.N_PCS)
-        ring = G.ringing_index(G.cosine_matrix(M))
+        ring = G.ringing_index(G.cosine_matrix(M), min_pairs=args.ring_min_pairs)
         row = {"pc6_variance": float(pc["explained"][:6].sum()), "explained": pc["explained"][:20],
                "ring_min": ring["min"], "ring_argmin": ring["argmin"], "ring_rise": ring["rise"],
+               "ring_max_offset": len(ring["profile"]) - 1,
                "rings": ring["rings"], "fourier_vs_pca": G.fourier_vs_pca(M, cs),
                "helix": G.helix_phase_fit(M, cs)}
         for kind in ("gaussian", "monotone"):
-            nl = N.shape_null(M, kind, args.n_null, C.N_PCS, args.seed)
-            row[f"null_{kind}"] = nl["ranges"]
+            nl = N.shape_null(M, kind, args.n_null, C.N_PCS, args.seed, args.ring_min_pairs)
+            row[f"null_{kind}"] = nl["ranges"] | N.ringing_vs_null(ring, nl)
+        row["ring_beats_nulls"] = bool(ring["rings"] and row["null_gaussian"]["rise_above"]
+                                       and row["null_monotone"]["rise_above"])
 
         # principal angles between count subspaces fitted at single widths
         subs = {}
@@ -115,7 +124,7 @@ def main(args) -> None:
         bases[f"basis_L{l}"] = G.pca(M)["basis"][:, :12]
         bases[f"grand_mean_L{l}"] = M.mean(0)
         bases[f"width_means_L{l}"] = W
-        print(l, row["pc6_variance"], row["rings"])
+        print(l, row["pc6_variance"], row["rings"], row["ring_beats_nulls"])
     K.save_json(out, res / "manifold.json")
     np.savez(res / "bases.npz", **bases)
 

@@ -3,20 +3,28 @@
 (a) For every head of every layer l >= 1, the cosine matrix between count directions (query
     side) and width directions (key side), both taken from the block outputs of layer l - 1 that
     feed the attention of block l. Count directions are the centred pooled count means. Width
-    directions are the centred per-width means at newline tokens. The matrix is computed without
-    rotary rotation and with the rotation at the median distance in tokens between a break point
-    and its previous newline in the evaluation data.
+    directions are the centred per-width means at newline tokens. The map applies the gain of
+    the input normalisation, W_Q and W_K, and, for Qwen3, the gains of the per-head query and key
+    normalisation (`lbm.heads`). The matrix is computed without rotary rotation and with the
+    rotation at the median distance in tokens between a break point and its previous newline in
+    the data. The twist criterion of C3 (`lbm.heads.passes_twist`) is evaluated on the matrix
+    with rotation.
 (b) The attention from each token to its previous newline token, binned by characters remaining
     k - i, on `--attn-docs` documents per width (eager attention).
 (c) Mean-ablation of the candidate heads of a layer (output replaced by its fit-set mean at the
-    same width), and of `--n-null` draws of the same number of random heads of that layer. The
-    outcome is the mean P("\\n") at break points and at other tokens.
+    same width, at every position except the first), and of `--n-null` draws of the same number
+    of random heads of that layer. The outcome is the mean P("\\n") at break points and at other
+    tokens, on `--ablate-docs` evaluation documents per width. At most `--max-layers` layers are
+    ablated, those whose best candidate head has the largest gap fraction. For each document,
+    the input of every ablated layer l is computed by one forward pass, and the head sets of
+    layer l are evaluated `--batch-size` at a time by a forward pass over blocks l ...
+    (`lbm.model.run_suffix`).
 
 M6 (characters-remaining probes and the PCA of summed head outputs) and I5 (characters-remaining
 patching) are defined in `chars_remaining` below as a stub, because the specification leaves the
 set of heads and the probe construction open until (a) to (c) have been run.
 
-Writes results/<model>/heads/. This stage has not been run.
+Writes results/<model>/heads/.
 """
 from __future__ import annotations
 
@@ -31,8 +39,13 @@ from lbm import config as C
 def add_args(p: argparse.ArgumentParser) -> None:
     K.add_common(p)
     p.add_argument("--attn-docs", type=int, default=20)
-    p.add_argument("--ablate-docs", type=int, default=50)
+    p.add_argument("--ablate-docs", type=int, default=4, help="evaluation documents per width for I4")
+    p.add_argument("--max-layers", type=int, default=8, help="most candidate layers ablated in I4")
+    p.add_argument("--batch-size", type=int, default=8, help="head sets per forward pass in I4")
     p.add_argument("--n-null", type=int, default=C.N_NULL)
+    p.add_argument("--min-frac-positive", type=float, default=0.7)
+    p.add_argument("--min-spearman", type=float, default=0.8)
+    p.add_argument("--min-gap-fraction", type=float, default=1 / 3)
     p.add_argument("--dtype", default="bfloat16")
 
 
@@ -49,6 +62,11 @@ def chars_remaining(*args, **kwargs):
     raise NotImplementedError
 
 
+def set_attention(model, impl: str):
+    """Switch the attention implementation of a loaded model (transformers >= 4.48)."""
+    model.set_attn_implementation(impl)
+
+
 def main(args) -> None:
     import torch
 
@@ -57,7 +75,7 @@ def main(args) -> None:
     from lbm import intervene as I
     from lbm import nulls as N
     from lbm.collect import load_means, pooled_count_means
-    from lbm.model import Hooks, decoder_layers, load, newline_token_ids
+    from lbm.model import Hooks, decoder_layers, load, newline_token_ids, run_suffix
 
     K.resolve(args)
     res = args.out_dir / "heads"
@@ -85,10 +103,13 @@ def main(args) -> None:
     offset = float(np.median(dists))
 
     # (a) QK cosine matrices
-    counts = np.arange(1, C.MAX_COUNT + 1)
+    counts = np.flatnonzero(nums.sum(1) > 0)
+    counts = counts[counts >= 1]
     widths = np.asarray(args.widths)
-    qk, twists = {}, {}
-    resid_max = {}
+    thr = dict(frac_positive=args.min_frac_positive, spearman=args.min_spearman,
+               gap_fraction=args.min_gap_fraction)
+    qk, twists, resid_max = {}, {}, {}
+    norm_gains = False
     for l in range(1, len(layers)):
         Cm = pooled[l - 1, counts]; Cm = Cm - Cm.mean(0)
         Wm = means[l - 1, 0]; Wm = Wm - Wm.mean(0)
@@ -96,17 +117,25 @@ def main(args) -> None:
                               @ (Wm / np.linalg.norm(Wm, axis=1, keepdims=True)).T).max())
         att = layers[l].self_attn
         g = layers[l].input_layernorm.weight.detach().float().cpu().numpy()
+        qg, kg = H.head_norm_gains(att)
+        norm_gains = norm_gains or qg is not None
         Wq = att.q_proj.weight.detach().float().cpu().numpy()
         Wk = att.k_proj.weight.detach().float().cpu().numpy()
         for h in range(nh):
             for name, off in (("content", None), ("rope", offset)):
-                Cmat = H.qk_cosine(Cm, Wm, Wq, Wk, g, h, nh, nkv, hd, off, theta)
+                Cmat = H.qk_cosine(Cm, Wm, Wq, Wk, g, h, nh, nkv, hd, off, theta, qg, kg)
                 qk[f"L{l}_H{h}_{name}"] = Cmat
-                twists[(l, h, name)] = H.twist(Cmat, counts, widths)
+                t = H.twist(Cmat, counts, widths, resid_max[l])
+                t["passes"] = H.passes_twist(t, **thr)
+                twists[(l, h, name)] = t
     res.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(res / "qk_cosine.npz", **qk)
-    K.save_json({f"L{l}_H{h}_{n}": {k: v for k, v in t.items() if k in ("frac_positive", "max")}
-                 for (l, h, n), t in twists.items()} | {"offset_tokens": offset, "resid_max": resid_max},
+    keep = ("n_rows", "frac_positive", "spearman", "median_offset", "max", "ratio", "gap_fraction",
+            "passes")
+    K.save_json({f"L{l}_H{h}_{n}": {k: v for k, v in t.items() if k in keep}
+                 for (l, h, n), t in twists.items()}
+                | {"offset_tokens": offset, "resid_max": resid_max, "thresholds": thr,
+                   "head_norm_gains": norm_gains},
                 res / "qk_twist.json")
 
     # (b) attention to the previous newline, by characters remaining
@@ -124,39 +153,69 @@ def main(args) -> None:
                         attn_rows.setdefault(l, {}).setdefault(rem, []).append(v)
     attn = {f"L{l}": {rem: np.mean(v, 0) for rem, v in d.items()} for l, d in attn_rows.items()}
     K.save_json(attn, res / "attention_to_newline.json")
+    set_attention(model, "sdpa")
 
     # (c) mean-ablation of candidate heads against random heads of the same layer
-    cands = {}
+    cands, best = {}, {}
     for (l, h, name), t in twists.items():
-        if name == "rope" and t["frac_positive"] >= 0.7 and t["max"] >= 2 * resid_max[l]:
+        if name == "rope" and t["passes"]:
             cands.setdefault(l, []).append(h)
-    head_mean = {k: np.load(args.out_dir / f"k{k}" / "sums.npz") for k in args.widths}
+            best[l] = max(best.get(l, -np.inf), t["gap_fraction"])
+    ablate = sorted(sorted(cands, key=lambda l: -best[l])[:args.max_layers])
+    sets = {l: [cands[l]] + N.random_heads(nh, len(cands[l]), args.n_null, exclude=cands[l],
+                                            seed=args.seed + l) for l in ablate}
+    hsums = {k: np.load(args.out_dir / f"k{k}" / "sums.npz") for k in args.widths}
+    head_mean = {(k, l): z["head_sums"][l, 0] / max(z["head_nums"][0], 1)
+                 for k, z in hsums.items() for l in ablate}
+    docs = []
+    for k, tab in tabs.items():
+        js = [j for j, d in enumerate(tab["doc_ids"]) if splits.get(int(d), (0, ""))[1] == "eval"]
+        docs += [(k,) + D.unflatten(tab, j) for j in js[:args.ablate_docs]]
 
-    @torch.no_grad()
-    def p_nl(l, heads):
-        pb, po = [], []
-        for k, tab in tabs.items():
-            z = head_mean[k]
-            m = z["head_sums"][l, 0] / max(z["head_nums"][0], 1)
-            js = [j for j, d in enumerate(tab["doc_ids"]) if splits.get(int(d), (0, ""))[1] == "eval"]
-            for j in js[:args.ablate_docs]:
-                ids, lab = D.unflatten(tab, j)
-                fns = {l: lambda zz, m=m: I.ablate_heads(zz, heads, hd, m)} if heads else {}
-                with hooks.edit_heads(fns):
-                    lg = model(input_ids=torch.as_tensor(ids, device=dev)[None]).logits[0].float()
-                p = torch.softmax(lg, -1)[:, nl_id].cpu().numpy()
-                br = lab["next_kind"] == 1
-                pb.append(p[br]); po.append(p[(lab["next_kind"] == 0)])
-        return float(np.concatenate(pb).mean()), float(np.concatenate(po).mean())
-
-    base = p_nl(0, [])
-    abl = {"base": base, "candidates": {}}
-    for l, hs in cands.items():
-        null = [p_nl(l, r) for r in N.random_heads(nh, len(hs), args.n_null, exclude=hs, seed=args.seed)]
-        abl["candidates"][f"L{l}"] = {"heads": hs, "ablated": p_nl(l, hs), "null": null}
-        print("I4", l, hs, abl["candidates"][f"L{l}"]["ablated"])
-    K.save_json(abl, res / "head_ablation.json")
+    # sums of P("\n") at break points and other tokens: base, and per layer and head set
+    base, n_tok = np.zeros(2), np.zeros(2)
+    sums = {l: np.zeros((len(sets[l]), 2)) for l in ablate}
     hooks.remove()
+    hooks = Hooks(model, capture_blocks=[l - 1 for l in ablate])
+    with torch.no_grad():
+        for n_doc, (k, ids, lab) in enumerate(docs):
+            x = torch.as_tensor(ids, device=dev)
+            p0 = torch.softmax(model(input_ids=x[None]).logits[0].float(), -1)[:, nl_id]
+            br = torch.as_tensor(lab["next_kind"] == 1, device=dev)
+            oth = torch.as_tensor(lab["next_kind"] == 0, device=dev)
+            base += [float(p0[br].sum()), float(p0[oth].sum())]
+            n_tok += [int(br.sum()), int(oth.sum())]
+            inputs = {l: hooks.blocks[l - 1].clone() for l in ablate}
+            for l in ablate:
+                masks = np.zeros((len(sets[l]), nh), dtype=bool)
+                for i, hs in enumerate(sets[l]):
+                    masks[i, hs] = True
+                for a in range(0, len(sets[l]), args.batch_size):
+                    mk = masks[a:a + args.batch_size]
+                    fn = {l: lambda z, mk=mk, m=head_mean[(k, l)]: I.ablate_head_sets(z, mk, hd, m)}
+                    with hooks.edit_heads(fn):
+                        hid = run_suffix(model, inputs[l].expand(len(mk), -1, -1), l, unembed=False)
+                    for b in range(len(mk)):
+                        p = torch.softmax(model.lm_head(hid[b]).float(), -1)[:, nl_id]
+                        sums[l][a + b] += [float(p[br].sum()), float(p[oth].sum())]
+            if n_doc % 10 == 0:
+                print("I4 document", n_doc, "of", len(docs))
+    hooks.remove()
+
+    base_mean = base / n_tok
+    abl = {"base": base_mean, "n_docs": len(docs), "n_tokens": n_tok,
+           "edited_positions": "1 ... T - 1", "ablated_layers": ablate,
+           "skipped_layers": sorted(set(cands) - set(ablate)), "candidates": {}}
+    for l in ablate:
+        m = sums[l] / n_tok
+        drop = base_mean[0] - m[:, 0]                      # reduction of P("\n") at break points
+        p95 = float(np.percentile(drop[1:], 95))
+        abl["candidates"][f"L{l}"] = {
+            "heads": cands[l], "ablated": m[0], "null": m[1:], "null_sets": sets[l][1:],
+            "drop_break": float(drop[0]), "null_drop_p95": p95, "null_drop_median": float(np.median(drop[1:])),
+            "delta_other": float(m[0, 1] - base_mean[1]), "passes": bool(drop[0] > p95)}
+        print("I4", l, cands[l], abl["candidates"][f"L{l}"]["drop_break"], p95)
+    K.save_json(abl, res / "head_ablation.json")
 
 
 if __name__ == "__main__":

@@ -15,6 +15,12 @@ One forward pass per batch of documents produces, for that width:
                 whether "\\n" is the top-1 prediction, and the negative log-likelihood of the
                 actual next token
 
+Every count statistic (sums, head_sums, sweep, store) excludes the first token of each document
+(position 0) and special tokens (count -1). In Qwen3-1.7B-Base the first token is an attention
+sink: at layers 2 to 25 its block output has a norm of about 14,700, against medians of 30 to 2,700
+for other tokens, so that a mean that includes it is dominated by it. With a prepended BOS token, the BOS token is position 0.
+The behaviour arrays cover all tokens.
+
 Token-level tensors are stored in float16. Sums are accumulated in float64.
 """
 from __future__ import annotations
@@ -29,12 +35,26 @@ from . import data as D
 SPLITS = ("fit", "eval")
 
 
+def count_mask(counts: np.ndarray) -> np.ndarray:
+    """Tokens of a document that enter the count statistics: count >= 0 and position >= 1.
+
+    Position 0 is excluded because the first token of a document is an attention sink (module
+    docstring). Special tokens have count -1. The replication keeps the first token in its count
+    means (`mean_hidden_by_chars_since_nl` in `counting_manifolds/main.py`) and omits counts below
+    20 from its PCA (`pca_n_omit`), which removes most first tokens from the PCA only.
+    """
+    ok = np.asarray(counts) >= 0
+    ok[:1] = False
+    return ok
+
+
 def sample_positions(counts: np.ndarray, k: int, rng: np.random.Generator) -> np.ndarray:
-    """Indices of up to k random tokens of a document with a valid count (count >= 1).
+    """Indices of up to k random tokens of a document with a count >= 1 at position >= 1.
 
     Newline tokens (count 0) are excluded so that the subsample describes the count manifold.
+    The first token is excluded as in `count_mask`.
     """
-    valid = np.flatnonzero(counts >= 1)
+    valid = np.flatnonzero(count_mask(counts) & (np.asarray(counts) >= 1))
     if len(valid) <= k:
         return valid
     return np.sort(rng.choice(valid, size=k, replace=False))
@@ -106,8 +126,8 @@ def collect_width(model, tokenizer, table: dict, split_of_doc: dict[int, tuple[i
             if doc_id not in split_of_doc:
                 continue
             s = SPLITS.index(split_of_doc[doc_id][1])
-            cnt = torch.as_tensor(labs[b]["count"], device=dev).clamp(max=max_count)
-            ok = torch.as_tensor(labs[b]["count"] >= 0, device=dev)
+            cnt = torch.as_tensor(labs[b]["count"], device=dev).clamp(min=0, max=max_count)
+            ok = torch.as_tensor(count_mask(labs[b]["count"]), device=dev)
             nums[s].index_add_(0, cnt[ok], torch.ones(int(ok.sum()), dtype=torch.float64, device=dev))
             for l in range(n_layers):
                 h = hooks.blocks[l][b, :T].double()

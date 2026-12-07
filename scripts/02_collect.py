@@ -1,9 +1,8 @@
 """Stage collect: forward passes over every width, with running sums and token subsamples. GPU.
 
 Writes results/<model>/k<width>/ (see lbm.collect.collect_width) for the main documents and
-results/<model>/behavior_k<width>/ for the behaviour set.
-
-This stage has not been run.
+results/<model>/behavior_k<width>/ for the behaviour set. The count statistics exclude the
+first token of each document (`lbm.collect.count_mask`).
 """
 from __future__ import annotations
 
