@@ -1,4 +1,4 @@
-results/
+results/**
 data/
 figures/
 __pycache__/
@@ -7,3 +7,9 @@ __pycache__/
 .cache/
 *.npy
 *.npz
+
+# summary JSON files and figures of the result directories
+!results/**/
+!results/*/figures/
+!results/*/figures/*.png
+!results/*/*/*.json
