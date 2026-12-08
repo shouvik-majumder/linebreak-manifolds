@@ -235,7 +235,166 @@ the properties stated in their docstrings.
 
 ## Results
 
-No stage has been run on Qwen2.5-1.5B or Qwen2.5-7B.
+The pipeline has been run on Qwen2.5-1.5B and Qwen3-1.7B-Base, one data seed each, on the same
+documents. No stage has been run on Qwen2.5-7B. The table counts the criteria met at the best
+layer of the sweep of each model.
+
+| Claim | Qwen2.5-1.5B, best layer 6 | Qwen3-1.7B-Base, best layer 4 |
+|---|---|---|
+| C1 | 3 of 4 (held-out R² 0.836 below 0.90) | 2 of 4 (held-out R² 0.878, ringing rise 0.074) |
+| C2 | 1 of 4 (ablation at break points) | 1 of 4 (ablation at break points) |
+| C3 | 1 of 2 (two candidate heads, no ablation effect above the null) | 2 of 2 (L8 H15) |
+
+### Results, Qwen2.5-1.5B
+
+The pipeline was run once on `Qwen/Qwen2.5-1.5B` (28 layers, 12 query heads, 2 key-value heads,
+model dimension 1,536) in bfloat16, with data seed 1 and the default arguments of every stage. The
+dataset and collection stages ran with the code of commit 0613dd9 and the later stages at commit
+f116c63.
+Outputs are in `results/qwen2.5-1.5b/`, and the logs are `logs/qwen25-1.5b_*.log` and
+`logs/v2_qwen25_*.log`. The corpus, the widths, and the documents per width are those of the run
+on Qwen3-1.7B-Base, whose tokenizer splits the text into the same tokens.
+
+| Stage | Device | Wall-clock time |
+|---|---|---|
+| dataset | CPU | 3 min 33 s |
+| collect | GPU | 1 h 49 min |
+| manifold | CPU | 44 min |
+| intervene | GPU | 12 min 49 s |
+| heads | GPU | 4 min 23 s |
+| figures | CPU | 10 s |
+
+#### Behaviour (M1)
+
+| Width k | Break points | Excluded merged break points | Newline accuracy (Wilson 95%) | Mean P("\n") at break points | Accuracy, first line | Accuracy, line 11 and later |
+|---|---|---|---|---|---|---|
+| 20 | 17,035 | 1,995 | 84.6% (84.1 to 85.2) | 0.666 | 2.4% | 86.6% |
+| 40 | 11,215 | 1,405 | 83.6% (82.9 to 84.3) | 0.660 | 1.8% | 87.0% |
+| 60 | 7,893 | 982 | 82.9% (82.1 to 83.8) | 0.646 | 1.2% | 87.6% |
+| 80 | 6,131 | 797 | 83.7% (82.7 to 84.6) | 0.647 | 2.3% | 88.1% |
+| 100 | 4,987 | 591 | 75.5% (74.2 to 76.6) | 0.547 | 0.6% | 82.8% |
+| 120 | 4,121 | 495 | 71.5% (70.1 to 72.8) | 0.499 | 1.1% | 79.6% |
+| 140 | 3,510 | 458 | 69.1% (67.5 to 70.6) | 0.460 | 0.0% | 81.1% |
+
+#### Layer sweep (M2)
+
+| Layer | 0 | 1 | 2 | 4 | 5 | 6 | 7 | 9 | 11 | 12 | 15 | 19 | 23 | 27 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Held-out ridge R² | 0.566 | 0.768 | 0.710 | 0.634 | 0.662 | 0.836 | 0.796 | 0.757 | 0.766 | 0.664 | 0.415 | 0.232 | 0.174 | 0.140 |
+| Held-out RMSE (characters) | 22.0 | 16.0 | 18.0 | 20.2 | 19.4 | 13.5 | 15.0 | 16.4 | 16.1 | 19.3 | 25.5 | 29.2 | 30.3 | 30.9 |
+| In-sample OLS R² | 0.625 | 0.807 | 0.757 | 0.688 | 0.713 | 0.863 | 0.827 | 0.792 | 0.803 | 0.721 | 0.498 | 0.343 | 0.299 | 0.273 |
+
+The best layer is 6. The ridge penalty selected is 1,000 at every layer except 0, 1, and 12 (100).
+
+#### Count manifold (C1)
+
+Statistics as in the run on Qwen3-1.7B-Base. Null ranges are the 2.5 and 97.5 percentiles of 200
+draws.
+
+| Layer | PC1 (%) | Top 6 PCs (%) | Top 6 PCs, Gaussian null (%) | Ringing min · rise | Gaussian null, minimum | Monotone null, rise | Median of the first 6 principal angles, k = 40 and 80, 40 and 120, 80 and 120 (°) |
+|---|---|---|---|---|---|---|---|
+| 1 | 59.5 | 96.9 | 96.6 to 97.5 | −0.663 · 0.030 | −0.248 to −0.117 | 0 to 0.0022 | 12.3, 18.2, 7.1 |
+| 2 | 58.4 | 97.3 | 97.0 to 97.7 | −0.632 · 0.029 | −0.251 to −0.118 | 0 to 0.0025 | 10.0, 13.8, 5.9 |
+| 5 | 55.0 | 96.7 | 96.4 to 97.3 | −0.643 · 0.064 | −0.241 to −0.114 | 0 to 0.0024 | 10.9, 15.5, 6.8 |
+| 6 | 54.8 | 97.7 | 97.4 to 98.1 | −0.843 · 0.137 | −0.256 to −0.122 | 0 to 0.0024 | 16.7, 23.8, 8.7 |
+| 25 | 60.4 | 97.5 | 97.2 to 97.9 | −0.772 · 0.070 | −0.275 to −0.134 | 0 to 0.0029 | 6.6, 12.1, 9.7 |
+
+| Layer | Rotation per count step in the PC1–PC2 plane (°) | Fitted period (counts) | Phase-fit R² | Variance of the count × width means: count · width · interaction (%) | Residual-stream maximum cosine between count means and width means |
+|---|---|---|---|---|---|
+| 1 | 1.24 | 289 | 0.66 | 91.9 · 4.9 · 6.4 | 0.266 |
+| 2 | −1.19 | 303 | 0.65 | 88.1 · 3.1 · 10.1 | 0.247 |
+| 5 | 1.12 | 321 | 0.55 | 85.0 · 8.1 · 9.0 | 0.307 |
+| 6 | 1.76 | 205 | 0.92 | 77.6 · 11.7 · 10.0 | 0.449 |
+| 25 | 1.46 | 247 | 0.76 | 38.5 · 6.8 · 44.6 | 0.318 |
+
+| C1 criterion, best layer 6 | Threshold | Measured | Met |
+|---|---|---|---|
+| Held-out ridge R² | ≥ 0.90 | 0.836 | no |
+| Variance in the top 6 PCs | ≥ 90% | 97.7% (PC1 54.8%) | yes |
+| Offset profile rings, with the minimum below the Gaussian null and the rise above the monotone null | minimum < 0 and < −0.256, rise ≥ 0.1 and > 0.0024 | minimum −0.843, rise 0.137 | yes |
+| Median principal angle between the count subspaces at k = 40, 80, 120 | < 30° | 16.7°, 23.8°, 8.7° | yes |
+
+C1 is partly reproduced on this run, with three of four criteria met. The held-out R² is not met.
+Layer 6 is the only stored layer whose offset profile rings. Its profile falls to −0.843 at offset
+95 and rises by 0.137 to offset 120 (`figures/manifold_L6.png`). The variance in the top 6 PCs of
+the data lies inside the range of the Gaussian null (97.4% to 98.1%).
+
+#### Count subspace interventions (C2)
+
+Subspace ablation (I1) was run at layer 6, as zero-ablation at positions 1 … T − 1, on the 84
+evaluation documents (2,886 break points and 43,640 other tokens). The NLL without ablation is
+0.886 at break points and 2.529 at other tokens. The random null has 50 subspaces per size.
+
+| Subspace size | Count PCs, ΔNLL at break points · other tokens | PCs 7 to 6 + size, ΔNLL at break points · other tokens | Random subspaces, 95th percentile at break points · other tokens | Random subspaces, 95% range at other tokens |
+|---|---|---|---|---|
+| 2 | 1.089 · 0.110 | 0.121 · 0.019 | 0.0099 · 0.0013 | −0.0011 to 0.0014 |
+| 4 | 1.181 · 0.183 | 0.349 · 0.022 | 0.0187 · 0.0018 | −0.0009 to 0.0021 |
+| 6 | 0.668 · 0.244 | 0.498 · 0.099 | 0.0153 · 0.0030 | −0.0008 to 0.0035 |
+| 10 | 1.076 · 0.271 | 0.519 · 0.128 | 0.0341 · 0.0040 | −0.0005 to 0.0042 |
+
+Mean patching (I2) was applied at layers 5, 6, and 7, at the last two tokens of 200 prompts whose
+final counts range from 8 to 149 (median 40). The mean P("\n") without patching is 0.650.
+
+| Condition | Mean Spearman ρ(s, P("\n")) | Median ρ | Lowered (%) | Raised (%) | Lowered and raised (%) | Mean P("\n") at s = −30 · −10 · 0 · +10 · +30 | Mean displacement |
+|---|---|---|---|---|---|---|---|
+| rank-6 count subspace | 0.575 | 0.630 | 99.0 | 56.3 | 56.3 | 0.056 · 0.298 · 0.650 · 0.781 · 0.545 | 2.17 |
+| full space | 0.568 | 0.634 | 99.0 | 53.8 | 53.8 | 0.054 · 0.291 · 0.650 · 0.778 · 0.531 | 2.32 |
+| control, PCs 7 to 12 | 0.108 | 0.123 | 66.0 | 44.7 | 13.6 | 0.572 · 0.668 · 0.650 · 0.678 · 0.666 | 2.17 |
+
+The shift of −30 is evaluated on 117 prompts, −10 on 187, +10 on 196, and +30 on 185.
+
+| C2 criterion | Threshold | Measured | Met |
+|---|---|---|---|
+| ΔNLL at break points, rank 6 | above the random 95th percentile (0.0153) | 0.668 | yes |
+| ΔNLL at other tokens, rank 6 | inside the random range (−0.0008 to 0.0035) | 0.244 | no |
+| Mean Spearman ρ, rank 6 | ≥ 0.8 | 0.575 | no |
+| Prompts lowered for s < 0 and raised for s > 0, rank 6 | ≥ 70% | 56.3% | no |
+
+C2 is partly reproduced on this run, with one of four criteria met. The pattern of the run on
+Qwen3-1.7B-Base recurs. Patching toward lower counts lowers P("\n") on 99.0% of prompts, and
+patching toward higher counts raises the mean P("\n") up to s = +10 (0.781) and lowers it at
+s = +30 (0.545). The ΔNLL at break points after ablation of the top 6 count PCs (0.668) is lower
+than after ablation of the top 4 (1.181) and the top 10 (1.076).
+
+#### Boundary heads (C3)
+
+QK cosine matrices as in the run on Qwen3-1.7B-Base, without per-head query and key
+normalisation, which Qwen2.5 does not have. The rotation uses the median break-to-newline distance
+of 10 tokens.
+
+| Criteria met, 324 heads with rotation | Heads |
+|---|---|
+| row argmax at k > i on ≥ 70% of rows | 77 |
+| Spearman ρ(count, argmax width) ≥ 0.8 | 47 |
+| ratio c_qk / c_res ≥ 2 | 52 |
+| gap fraction ≥ 1/3 (reported) | 9 |
+| row criterion and Spearman criterion | 21 |
+| row criterion and ratio | 17 |
+| Spearman criterion and ratio | 6 |
+| all three (candidate heads) | 2 (L17 H6, L19 H7) |
+
+| Head | Rows with argmax at k > i (%), no rotation · rotation | Spearman ρ, rotation | Median offset k − i, rotation | Maximum cosine, rotation | Residual-stream maximum c_res | Gap fraction | Ratio c_qk / c_res | Attention to the previous newline at k − i = 0, 5, 10, 20, 40 |
+|---|---|---|---|---|---|---|---|---|
+| L17 H6 | 57 · 74 | 0.91 | 9.0 | 0.41 | 0.196 | 0.27 | 2.12 | 0.002, 0.001, 0.001, 0.001, 0.001 |
+| L19 H7 | 51 · 82 | 0.86 | 19.5 | 0.33 | 0.111 | 0.24 | 2.93 | 0.002, 0.003, 0.004, 0.005, 0.004 |
+
+Head ablation (I4) on 56 evaluation documents (2,010 break points and 31,717 other tokens). The
+null draws 50 single heads at random from the other 11 heads of the same layer.
+
+| Layer | Candidate head | Mean P("\n") at break points, ablated (without ablation 0.656) | Reduction | Null, 95th percentile of the reduction | Mean P("\n") at other tokens, ablated (without ablation 0.0152) |
+|---|---|---|---|---|---|
+| 17 | H6 | 0.6562 | 0.0001 | 0.0194 | 0.0153 |
+| 19 | H7 | 0.6557 | 0.0007 | 0.0033 | 0.0152 |
+
+| C3 criterion | Threshold | Measured | Met |
+|---|---|---|---|
+| Row argmax, Spearman ρ, and ratio, for at least one head | ≥ 70% of rows, ρ ≥ 0.8, c_qk ≥ 2 c_res | L17 H6 (74%, 0.91, 2.12) and L19 H7 (82%, 0.86, 2.93) | yes |
+| Reduction of P("\n") at break points after ablation of the candidate heads of a layer | above the 95th percentile of random heads of the same layer | layer 17: 0.0001 against 0.0194. Layer 19: 0.0007 against 0.0033 | no |
+
+C3 is partly reproduced on this run. Two heads meet the QK criteria, and the attention of both to
+the previous newline stays below 0.006 at all distances. Ablating either head changes P("\n") at
+break points by less than the 95th percentile of random heads of its layer.
+
 
 ### Results, Qwen3-1.7B-Base
 
@@ -341,7 +500,9 @@ draws. Principal angles compare the count subspaces (top 6 PCs) fitted at single
 
 At every layer the minimum of the offset profile lies below the Gaussian null range and above the
 monotone null range, and the rise lies above the monotone null range and inside the Gaussian null
-range. Only layer 25 meets the ringing threshold of a negative minimum and a rise of at least 0.1.
+range. Only layer 25 meets the ringing threshold of a negative minimum and a rise of at least 0.1,
+and with the minimum compared with the Gaussian null and the rise with the monotone null (section
+"Claims tested"), layer 25 meets the ringing criterion of C1.
 
 | Layer | Rotation per count step in the PC1–PC2 plane (°) | Fitted period (counts) | Phase-fit R² | Variance of the count × width means: count · width · interaction (%) | Residual-stream maximum cosine between count means and width means | 150-way probe RMSE (characters) |
 |---|---|---|---|---|---|---|
@@ -371,10 +532,11 @@ the stored means in `manifold/bases.npz`, on offsets 0 to 104 and without null d
 |---|---|---|---|
 | Held-out ridge R² | ≥ 0.90 | 0.878 | no |
 | Variance in the top 6 PCs | ≥ 90% | 97.3% (PC1 55.1%) | yes |
-| Offset profile rings, with a rise above the 97.5th percentile of both nulls | minimum < 0, rise ≥ 0.1, rise > 0.449 (Gaussian) and > 0.002 (monotone) | minimum −0.694, rise 0.074 | no |
+| Offset profile rings, with the minimum below the Gaussian null and the rise above the monotone null | minimum < 0 and < −0.249 (Gaussian, 2.5th percentile), rise ≥ 0.1 and > 0.002 (monotone, 97.5th percentile) | minimum −0.694, rise 0.074 | no |
 | Median principal angle between the count subspaces at k = 40, 80, 120 | < 30° | 11.8°, 17.3°, 8.7° | yes |
 
 C1 is partly reproduced on this run. The held-out R² and the ringing criterion are not met. The
+rise of 0.074 lies above the monotone null and below the threshold of 0.1. The
 variance criterion is met with PC1 at 55.1%, and the variance in the top 6 PCs of the data lies
 inside the range of the Gaussian null (97.0% to 97.8%).
 
@@ -428,19 +590,29 @@ with the gains of `q_norm` and `k_norm`. The rotary rotation uses the median dis
 tokens between a break point and its previous newline. The criteria are evaluated on the 130 rows
 with 20 ≤ i < 150 of the matrix with rotation.
 
+The heads stage was rerun at commit f116c63 with the ratio criterion of the specification
+(c_qk ≥ 2 c_res). The QK maps and the attention are identical to the run of commit 0613dd9, whose
+output is kept in `heads_gap_run1/`.
+
 | Criteria met, 432 heads with rotation | Heads |
 |---|---|
 | row argmax at k > i on ≥ 70% of rows | 113 |
 | Spearman ρ(count, argmax width) ≥ 0.8 | 39 |
-| gap fraction ≥ 1/3 | 6 |
+| ratio c_qk / c_res ≥ 2 | 21 |
+| gap fraction ≥ 1/3 (reported) | 6 |
 | row criterion and Spearman criterion | 14 |
-| row criterion and gap fraction | 0 |
-| Spearman criterion and gap fraction | 3 |
-| all three (candidate heads) | 0 |
+| row criterion and ratio | 4 |
+| Spearman criterion and ratio | 6 |
+| all three (candidate heads) | 2 (L1 H5, L8 H15) |
 
-No head is a candidate, so the head ablation (I4) ablated no layer. The stage computed only the
-mean P("\n") without ablation on the 56 documents, 0.678 at 2,010 break points and 0.0147 at
-31,717 other tokens, and `heads/head_ablation.json` lists no ablated layer.
+Head ablation (I4) replaced the output of each candidate head by its fit-set mean at every
+position except the first, on 56 evaluation documents (2,010 break points and 31,717 other
+tokens). The null draws 50 single heads at random from the other 15 heads of the same layer.
+
+| Layer | Candidate head | Mean P("\n") at break points, ablated (without ablation 0.678) | Reduction | Null, 95th percentile of the reduction | Null draws with a larger reduction | Mean P("\n") at other tokens, ablated (without ablation 0.0147) |
+|---|---|---|---|---|---|---|
+| 1 | H5 | 0.6775 | 0.0002 | 0.0348 | 37 of 50 | 0.0145 |
+| 8 | H15 | 0.6760 | 0.0017 | 0.0007 | 0 of 50 | 0.0148 |
 
 The table lists the six heads drawn in the figures and the two heads with the largest gap
 fraction among the 14 heads that meet the row and Spearman criteria. Attention is the mean
@@ -459,18 +631,19 @@ attention weight from a token to its previous newline token, on the first 20 doc
 
 | C3 criterion | Threshold | Measured | Met |
 |---|---|---|---|
-| Row argmax, Spearman ρ, and gap fraction, for at least one head | ≥ 70% of rows, ρ ≥ 0.8, gap fraction ≥ 1/3 | no head meets all three. The largest gap fraction among the 14 heads that meet the first two is 0.31 (L8 H15) | no |
-| Reduction of P("\n") at break points after ablation of the candidate heads of a layer | above the 95th percentile of random heads of the same layer | not run, no candidate heads | not evaluated |
+| Row argmax, Spearman ρ, and ratio, for at least one head | ≥ 70% of rows, ρ ≥ 0.8, c_qk ≥ 2 c_res | L1 H5 (96%, 0.88, 2.19) and L8 H15 (98%, 0.97, 3.16) | yes |
+| Reduction of P("\n") at break points after ablation of the candidate heads of a layer | above the 95th percentile of random heads of the same layer | layer 8: 0.0017 against 0.0007. Layer 1: 0.0002 against 0.0348 | yes, at layer 8 |
 
-C3 is not reproduced on this run. L7 H14 and L7 H15 have an argmax that follows the count, and
-their attention to the previous newline peaks at 0.080 at k − i = 10 and at 0.086 at k − i = 5
-characters. The residual-stream maximum at the input of
-layer 7 is 0.823, so their maximum cosines of 0.85 and 0.84 close 16% and 10% of the gap to 1.
-L8 H15 meets the row and Spearman criteria with a ratio c_qk / c_res of 3.16 and a gap fraction
-of 0.31. Under the ratio criterion of the specification (c_qk ≥ 2 c_res) together with the row
-and Spearman criteria, L1 H5 and L8 H15 would be candidates. The paper reports a residual-stream
-maximum cosine of about 0.25 and a maximum of about 1 after the QK map. Here the residual-stream
-maximum ranges from 0.086 to 0.823 over layers.
+C3 is reproduced on this run under the criteria of the specification, through one head, L8 H15.
+Its ablation lowers the mean P("\n") at break points by 0.0017, more than any of the 50 random
+heads of layer 8, and leaves the mean at other tokens unchanged to within 0.0001. The reduction is
+0.25% of the mean P("\n") without ablation. The attention of L8 H15 to the previous newline stays
+between 0.003 and 0.006 at all distances, and its maximum QK cosine is 0.40. Neither head meets the
+gap criterion of 1/3. L7 H14 and L7 H15 have an argmax that follows the count, and their attention
+to the previous newline peaks at 0.080 at k − i = 10 and at 0.086 at k − i = 5 characters. The
+residual-stream maximum at the input of layer 7 is 0.823, so their ratios are 1.04 and 1.02.
+The paper reports a residual-stream maximum cosine of about 0.25 and a maximum of about 1 after
+the QK map. Here the residual-stream maximum ranges from 0.086 to 0.823 over layers.
 
 #### Figures
 
