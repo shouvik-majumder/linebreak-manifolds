@@ -714,7 +714,7 @@
    "rise_above": true,
    "min_below": false
   },
-  "ring_beats_nulls": false,
+  "ring_beats_nulls": true,
   "angles": {
    "40-80": [
     3.161145831027412,

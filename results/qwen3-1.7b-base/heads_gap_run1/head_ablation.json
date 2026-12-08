@@ -1,0 +1,15 @@
+{
+ "base": [
+  0.6777043484929782,
+  0.014747248714634767
+ ],
+ "n_docs": 56,
+ "n_tokens": [
+  2010.0,
+  31717.0
+ ],
+ "edited_positions": "1 ... T - 1",
+ "ablated_layers": [],
+ "skipped_layers": [],
+ "candidates": {}
+}

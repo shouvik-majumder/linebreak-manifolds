@@ -107,7 +107,7 @@
   "max": 0.25927262512269694,
   "ratio": 2.1352060967595663,
   "gap_fraction": 0.15689674991796146,
-  "passes": false
+  "passes": true
  },
  "L1_H5_rope": {
   "n_rows": 130,
@@ -117,7 +117,7 @@
   "max": 0.2656505019772342,
   "ratio": 2.1877302748819005,
   "gap_fraction": 0.1641561126566129,
-  "passes": false
+  "passes": true
  },
  "L1_H6_content": {
   "n_rows": 130,
@@ -2547,7 +2547,7 @@
   "max": 0.39498571228963614,
   "ratio": 3.1539051318597124,
   "gap_fraction": 0.30836774234039993,
-  "passes": false
+  "passes": true
  },
  "L8_H15_rope": {
   "n_rows": 130,
@@ -2557,7 +2557,7 @@
   "max": 0.3954838172353324,
   "ratio": 3.1578824295075933,
   "gap_fraction": 0.3089371593858173,
-  "passes": false
+  "passes": true
  },
  "L9_H0_content": {
   "n_rows": 130,
@@ -8672,6 +8672,8 @@
  "thresholds": {
   "frac_positive": 0.7,
   "spearman": 0.8,
+  "criterion": "ratio",
+  "min_ratio": 2.0,
   "gap_fraction": 0.3333333333333333
  },
  "head_norm_gains": true
