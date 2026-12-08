@@ -29,11 +29,12 @@ maximum cosine. Rows with i below the smallest width satisfy k > i for every k, 
 at or above the largest width satisfy it for no k, so the criterion is evaluated on the rows
 with min(widths) <= i < max(widths). On these rows a head passes when (1) the argmax lies at
 k > i on at least 70% of rows (specification), (2) the Spearman correlation between i and the
-argmax width is at least 0.8, so that the argmax follows the count, and (3) the QK map closes at
-least a third of the gap between the residual-stream maximum cosine c_res and 1,
-(c_qk - c_res) / (1 - c_res) >= 1 / 3. Criterion (3) equals the specification's ratio
-c_qk >= 2 c_res at the residual-stream value of the paper, c_res = 0.25, and stays attainable
-when c_res exceeds 0.5. The ratio c_qk / c_res is reported alongside.
+argmax width is at least 0.8, so that the argmax follows the count, and (3) the QK map raises
+the maximum cosine to at least twice the residual-stream maximum c_res, c_qk >= 2 c_res
+(specification, `criterion="ratio"`). The gap fraction (c_qk - c_res) / (1 - c_res) is reported
+alongside and can replace (3) with `criterion="gap"` and a threshold of 1 / 3. The two thresholds
+agree at the residual-stream value of the paper, c_res = 0.25. The ratio criterion cannot be met
+when c_res exceeds 0.5.
 """
 from __future__ import annotations
 
@@ -125,11 +126,11 @@ def twist(C: np.ndarray, counts: np.ndarray, widths: np.ndarray,
     return out
 
 
-def passes_twist(t: dict, frac_positive: float = 0.7, spearman: float = 0.8,
-                 gap_fraction: float = 1 / 3) -> bool:
+def passes_twist(t: dict, frac_positive: float = 0.7, spearman: float = 0.8, criterion: str = "ratio",
+                 min_ratio: float = 2.0, gap_fraction: float = 1 / 3) -> bool:
     """Criterion (a) of C3 on the output of `twist` computed with `resid_max` (module docstring)."""
-    return bool(t["frac_positive"] >= frac_positive and t["spearman"] >= spearman
-                and t["gap_fraction"] >= gap_fraction)
+    lift = t["ratio"] >= min_ratio if criterion == "ratio" else t["gap_fraction"] >= gap_fraction
+    return bool(t["frac_positive"] >= frac_positive and t["spearman"] >= spearman and lift)
 
 
 def previous_newline(is_newline: np.ndarray) -> np.ndarray:

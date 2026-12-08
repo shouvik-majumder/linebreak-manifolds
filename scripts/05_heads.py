@@ -15,7 +15,7 @@
     same width, at every position except the first), and of `--n-null` draws of the same number
     of random heads of that layer. The outcome is the mean P("\\n") at break points and at other
     tokens, on `--ablate-docs` evaluation documents per width. At most `--max-layers` layers are
-    ablated, those whose best candidate head has the largest gap fraction. For each document,
+    ablated, those whose best candidate head has the largest value of the third criterion. For each document,
     the input of every ablated layer l is computed by one forward pass, and the head sets of
     layer l are evaluated `--batch-size` at a time by a forward pass over blocks l ...
     (`lbm.model.run_suffix`).
@@ -45,6 +45,9 @@ def add_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--n-null", type=int, default=C.N_NULL)
     p.add_argument("--min-frac-positive", type=float, default=0.7)
     p.add_argument("--min-spearman", type=float, default=0.8)
+    p.add_argument("--criterion", choices=["ratio", "gap"], default="ratio",
+                   help="third twist criterion: c_qk >= 2 c_res (specification) or the gap fraction")
+    p.add_argument("--min-ratio", type=float, default=2.0)
     p.add_argument("--min-gap-fraction", type=float, default=1 / 3)
     p.add_argument("--dtype", default="bfloat16")
 
@@ -106,8 +109,8 @@ def main(args) -> None:
     counts = np.flatnonzero(nums.sum(1) > 0)
     counts = counts[counts >= 1]
     widths = np.asarray(args.widths)
-    thr = dict(frac_positive=args.min_frac_positive, spearman=args.min_spearman,
-               gap_fraction=args.min_gap_fraction)
+    thr = dict(frac_positive=args.min_frac_positive, spearman=args.min_spearman, criterion=args.criterion,
+               min_ratio=args.min_ratio, gap_fraction=args.min_gap_fraction)
     qk, twists, resid_max = {}, {}, {}
     norm_gains = False
     for l in range(1, len(layers)):
@@ -160,7 +163,7 @@ def main(args) -> None:
     for (l, h, name), t in twists.items():
         if name == "rope" and t["passes"]:
             cands.setdefault(l, []).append(h)
-            best[l] = max(best.get(l, -np.inf), t["gap_fraction"])
+            best[l] = max(best.get(l, -np.inf), t["ratio" if args.criterion == "ratio" else "gap_fraction"])
     ablate = sorted(sorted(cands, key=lambda l: -best[l])[:args.max_layers])
     sets = {l: [cands[l]] + N.random_heads(nh, len(cands[l]), args.n_null, exclude=cands[l],
                                             seed=args.seed + l) for l in ablate}

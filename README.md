@@ -47,18 +47,23 @@ The criteria of C1 and C3 refine the criteria of the specification in three plac
 QK cosine matrix with i < 20 satisfy k > i for every width and rows with i = 150 for none, so the
 row criterion of C3 is evaluated on the rows 20 ≤ i < 150. A head whose argmax stays at one wide
 width passes the row criterion alone, so C3 also requires the Spearman correlation between count
-and argmax width. The specification asks for a maximum QK cosine of at least twice the
-residual-stream maximum, which cannot be met when the residual-stream maximum exceeds 0.5. The
-gap fraction of 1/3 equals that ratio at the residual-stream value of the paper, 0.25, and is
-used instead. The ratio is reported for every head. The ringing criterion of C1 compares the rise
-of the offset profile with each null, because the minimum of a smooth monotone curve is close to
-−1 by construction.
+and argmax width. The lift criterion of C3 is the ratio of the specification, a maximum QK cosine of at least
+twice the residual-stream maximum (`--criterion ratio`, the default). The ratio cannot be met when
+the residual-stream maximum exceeds 0.5. The gap fraction, the share of the distance from the
+residual-stream maximum to 1 that the QK map closes, equals 1/3 at the ratio of 2 and the
+residual-stream value of the paper, 0.25. It is reported for every head and is available as an
+alternative (`--criterion gap`). The ringing criterion of C1 compares the minimum of the offset
+profile with the covariance-matched Gaussian null and the rise after the minimum with the smooth
+monotone null. The Gaussian draws are unordered, so their offset profile is flat in expectation,
+and the rise after its minimum measures the sampling noise of the profile (97.5th percentile of
+0.41 to 0.48 at the five stored layers of Qwen3-1.7B-Base). The minimum of a smooth monotone curve
+is close to −1 by construction, so the minimum is not compared with that null.
 
 | Claim | Statement | Paper value | Reproduced if |
 |---|---|---|---|
-| C1 | At an early-to-middle layer, the per-count means form a curved low-dimensional manifold with ringing, and the manifold keeps its shape across line widths. | probe R² 0.985 after layer 1 (§2) · top 6 PCs 95% (§2.2) · ringing (Fig. 10) | held-out ridge R² ≥ 0.90 at the best layer · top 6 PCs ≥ 90% · the offset profile rings, and its rise lies above the 97.5th percentile of the rise under the covariance-matched Gaussian null and under the smooth monotone null (200 draws each) · median of the first 6 principal angles between the count subspaces at k = 40, 80, 120 below 30° |
+| C1 | At an early-to-middle layer, the per-count means form a curved low-dimensional manifold with ringing, and the manifold keeps its shape across line widths. | probe R² 0.985 after layer 1 (§2) · top 6 PCs 95% (§2.2) · ringing (Fig. 10) | held-out ridge R² ≥ 0.90 at the best layer · top 6 PCs ≥ 90% · the offset profile rings (minimum below 0 and rise ≥ 0.1), its minimum lies below the 2.5th percentile of the minimum under the covariance-matched Gaussian null, and its rise lies above the 97.5th percentile of the rise under the smooth monotone null (200 draws each) · median of the first 6 principal angles between the count subspaces at k = 40, 80, 120 below 30° |
 | C2 | Ablating the count subspace raises the loss only at break points, and mean patching a count into the rank-6 count subspace moves P("\n") in the direction that the patched count predicts. | figure only (Figs. 7, 8) | break-point ΔNLL above the 95th percentile of 50 random 6-dimensional subspaces, with ΔNLL at other tokens inside that range · Spearman ρ(c, P("\n")) ≥ 0.8 averaged over prompts, with c < i lowering and c > i raising P("\n") on ≥ 70% of prompts |
-| C3 | A small set of attention heads compares the count at the current token with the width carried by previous newline tokens. | residual-stream maximum cosine ≈ 0.25, after the QK map ≈ 1 (Figs. 14, 15) | for at least one head, on the rows with 20 ≤ i < 150 of the QK cosine matrix with rotation: the row argmax lies at k > i on ≥ 70% of rows, the Spearman correlation between count and argmax width is ≥ 0.8, and the gap fraction is ≥ 1/3 · mean-ablating the candidate heads lowers P("\n") at break points by more than the 95th percentile of ablating the same number of random heads of the same layer |
+| C3 | A small set of attention heads compares the count at the current token with the width carried by previous newline tokens. | residual-stream maximum cosine ≈ 0.25, after the QK map ≈ 1 (Figs. 14, 15) | for at least one head, on the rows with 20 ≤ i < 150 of the QK cosine matrix with rotation: the row argmax lies at k > i on ≥ 70% of rows, the Spearman correlation between count and argmax width is ≥ 0.8, and the maximum QK cosine is at least twice the residual-stream maximum · mean-ablating the candidate heads lowers P("\n") at break points by more than the 95th percentile of ablating the same number of random heads of the same layer |
 
 ## Differences from the paper and the replication
 

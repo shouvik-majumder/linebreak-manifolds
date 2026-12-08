@@ -97,7 +97,7 @@ def test_twist_following_argmax_passes():
     assert t["spearman"] > 0.95 and t["frac_positive"] > 0.7
     assert t["median_offset"] > 0
     assert t["gap_fraction"] >= 1 / 3 and t["ratio"] < 2   # fails 2x, passes the gap criterion
-    assert H.passes_twist(t)
+    assert H.passes_twist(t, criterion="gap") and not H.passes_twist(t)
     # an argmax that trails the count fails the row criterion
     t2 = H.twist(diag_matrix(counts, widths, -8) + 0.7, counts, widths, resid_max=0.2)
     assert t2["spearman"] > 0.95 and not H.passes_twist(t2)

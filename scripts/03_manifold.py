@@ -86,7 +86,11 @@ def main(args) -> None:
         for kind in ("gaussian", "monotone"):
             nl = N.shape_null(M, kind, args.n_null, C.N_PCS, args.seed, args.ring_min_pairs)
             row[f"null_{kind}"] = nl["ranges"] | N.ringing_vs_null(ring, nl)
-        row["ring_beats_nulls"] = bool(ring["rings"] and row["null_gaussian"]["rise_above"]
+        # The Gaussian draws are unordered, so their offset profile is flat in expectation and the
+        # rise after its minimum measures the sampling noise of the profile. The minimum is
+        # compared with the Gaussian null and the rise with the smooth monotone null, which has
+        # the curvature of an ordered curve and no oscillation.
+        row["ring_beats_nulls"] = bool(ring["rings"] and row["null_gaussian"]["min_below"]
                                        and row["null_monotone"]["rise_above"])
 
         # principal angles between count subspaces fitted at single widths
