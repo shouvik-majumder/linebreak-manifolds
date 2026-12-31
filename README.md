@@ -245,3 +245,7 @@ listed in [docs/reference.md](docs/reference.md#tests).
 - Penedo et al., *The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale* (2024), [arXiv:2406.17557](https://arxiv.org/abs/2406.17557)
 - Qwen Team, *Qwen2.5 Technical Report* (2024), [arXiv:2412.15115](https://arxiv.org/abs/2412.15115)
 - Qwen Team, *Qwen3 Technical Report* (2025), [arXiv:2505.09388](https://arxiv.org/abs/2505.09388)
+
+## License
+
+MIT License, see [LICENSE](LICENSE).
