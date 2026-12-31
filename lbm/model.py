@@ -22,9 +22,8 @@ Two functions shorten repeated forward passes that differ only by an edit.
                     batch, so that edits of the last tokens are evaluated by a forward pass over
                     those tokens only
 
-Plain forward hooks are used instead of TransformerLens because the specification lists Qwen3 and
-Qwen3.5 models, whose support in the installed TransformerLens version was not checked, and
-because the same hooks then apply to every model.
+The hooks are PyTorch forward hooks on the Hugging Face modules, so that the same code applies to
+every decoder model with this module layout.
 """
 from __future__ import annotations
 

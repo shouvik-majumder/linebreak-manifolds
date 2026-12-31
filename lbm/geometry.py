@@ -7,8 +7,8 @@ Ringing is the oscillation of the cosine similarity cos(mu_i, mu_j) as a functio
 i - j, so that the similarity falls below zero and rises again away from the diagonal (paper
 section 2.5). The ringing index of this module is computed on means centred by their grand mean,
 because uncentred residual means share a large common component and have cosine similarities
-near 1 at every offset [choice of this implementation, the centring of the paper's Fig. 10 is
-not stated in the text].
+near 1 at every offset. The centring is a choice of this implementation. The text of the paper
+does not state whether the means of its Fig. 10 are centred.
 """
 from __future__ import annotations
 
@@ -67,7 +67,7 @@ def ringing_max_offset(n: int, min_pairs: int | None = None) -> int:
 
 
 def ringing_index(C: np.ndarray, min_rise: float = 0.1, min_pairs: int | None = None) -> dict:
-    """Ringing statistics of a similarity matrix (specification, criteria table for C1).
+    """Ringing statistics of a similarity matrix (ringing criterion of C1).
 
     The offset profile p(d) is the mean of C along diagonal d, for the offsets that hold at least
     `min_pairs` pairs (`ringing_max_offset`). The index reports the minimum of p, the offset at
@@ -95,7 +95,7 @@ def cosine_basis(values: np.ndarray, n_modes: int) -> np.ndarray:
 
 
 def fourier_vs_pca(M: np.ndarray, values: np.ndarray, n_max: int = 10) -> dict:
-    """Variance of the means explained by the first n cosine modes and by the first n PCs (A11).
+    """Variance of the means explained by the first n cosine modes and by the first n PCs.
 
     The paper reports that Fourier components explain at most 10% less variance than the same
     number of PCA components (App. G).
@@ -118,8 +118,9 @@ def helix_phase_fit(M: np.ndarray, values: np.ndarray) -> dict:
 
     The angle of each mean around the origin of the PC1-PC2 plane is unwrapped and regressed on
     count. Returns the rotation per count step in degrees, the period 360 / |slope| in counts, and
-    the R^2 of the linear fit. The replication's own code for this fit was not found in the
-    cloned repository, so the correspondence with its numbers is unverified.
+    the R^2 of the linear fit. The fit is written from the report of the replication. It was not
+    located in the released code of the replication, so the correspondence with the numbers of
+    the report is unverified.
     """
     sc = pca(M, 2)["scores"]
     ang = np.unwrap(np.arctan2(sc[:, 1], sc[:, 0]))

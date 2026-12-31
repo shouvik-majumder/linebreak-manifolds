@@ -12,11 +12,11 @@ I2  On prompts that end at a break point (the next token of the wrapped document
     count i + s at either token lies outside 1 ... 150, or has no token in the fit set, are
     skipped and recorded as NaN. The control adds, at each layer and token, the projection of
     mu_r - mu_i on PCs 7 to 12 for a random count r, different from the counts of both tokens and
-    drawn once per prompt and shift, rescaled to
-    the norm of the rank-6 displacement at the same layer, token, and shift. The outcome is
-    P("\\n") at the final position. Every patch records its displacement norm. The key-value cache
-    of the prompt without its last two tokens is computed once per prompt, and all conditions
-    are evaluated by forward passes over the last two tokens (`lbm.model.prefix_cache`).
+    drawn once per prompt and shift, rescaled to the norm of the rank-6 displacement at the same
+    layer, token, and shift. The outcome is P("\\n") at the final position. Every patch records
+    its displacement norm. The key-value cache of the prompt without its last two tokens is
+    computed once per prompt, and all conditions are evaluated by forward passes over the last
+    two tokens (`lbm.model.prefix_cache`).
 I3  With `--rotation`, rotate the activation in the PC1-PC2 plane by s times the rotation per count
     step of the helix phase fit, and compare with I2.
 

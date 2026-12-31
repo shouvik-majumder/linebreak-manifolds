@@ -109,7 +109,7 @@ def main(args) -> None:
         cc, ww = np.nonzero(nums[counts] > 0)
         row["two_way"] = G.two_way_decomposition(means[l, counts[cc], ww], cc, ww)
 
-        # width manifold at newline tokens (count 0) and its alignment with count means (A16, A17)
+        # width manifold at newline tokens (count 0) and its alignment with count means
         W = means[l, 0]
         row["width_pca"] = G.pca(W)["explained"][:6]
         row["resid_count_width_max_cos"] = float(G.cosine_matrix(M, W).max())

@@ -1,11 +1,11 @@
 """Linear probes for character count, line width, and characters remaining.
 
     ridge_cv        ridge regression from activations to a scalar target, scored by held-out R^2
-                    and RMSE under cross-validation grouped by document (specification, C1)
+                    and RMSE under cross-validation grouped by document (criterion of C1)
     ols_in_sample   ordinary least squares fit and scored on the same tokens, the probe of the
                     replication (`fit_linear_regression_chars_since_nl`), kept for comparison
     onevsrest       one logistic probe per count value, each a binary classifier of that value
-                    against all other values (paper section 2.4, A8)
+                    against all other values (paper section 2.4)
 
 All probes use numpy or torch on the CPU. Activations are centred, and the intercept is fitted
 separately.
@@ -49,7 +49,7 @@ def ridge_cv(X: np.ndarray, y: np.ndarray, groups: np.ndarray, alphas: list[floa
 
     The penalty is chosen by the pooled held-out R^2 over the outer folds, which makes the
     reported R^2 slightly optimistic. Nested cross-validation is not used because the number of
-    penalties is small (6) [choice of this implementation].
+    penalties is small (6).
     """
     X = np.asarray(X, dtype=np.float64)
     y = np.asarray(y, dtype=np.float64)

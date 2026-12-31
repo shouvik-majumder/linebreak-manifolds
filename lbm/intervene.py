@@ -6,7 +6,7 @@ outputs) and return a tensor of the same shape. P is an orthonormal basis [d, k]
     ablate_subspace     zero-ablation h - (h P) P^T, or mean-ablation h - ((h - m) P) P^T, which
                         sets the component in span(P) to that of the dataset mean m (I1)
     mean_patch          h - mu_orig + mu_c in the full space, or h + ((mu_c - mu_orig) P) P^T within
-                        span(P) (paper section 2.3, specification I2)
+                        span(P) (paper section 2.3, I2)
     rotate_in_plane     rotation by an angle inside the plane of two orthonormal vectors around a
                         centre, identity elsewhere (I3)
     ablate_heads        replacement of the outputs of selected heads by their means (I4)

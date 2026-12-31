@@ -12,14 +12,15 @@ query head and each key head with an RMSNorm over the head dimension, q = g_q * 
 n = W_Q (g * x / rms(x)), before the rotary rotation. The factor 1 / rms(n) is again a scalar, so
 the direction maps to g_q * W_Q (g * u). `head_norm_gains` reads g_q and g_k from the `q_norm` and
 `k_norm` modules when the model has them and returns None otherwise (Qwen2.5). The biases b_Q and
-b_K of Qwen2.5 are omitted, which keeps only the content term of the bilinear form [choice of
-this implementation, the biases add a term that does not depend on the probe direction].
+b_K of Qwen2.5 are omitted, which keeps only the content term of the bilinear form. The omission
+is a choice of this implementation: the biases add a term that does not depend on the probe
+direction.
 
 Rotary position embeddings. Qwen2.5 applies a rotation R(p) to queries and keys at position p,
 so that q_m . k_n = q . R(n - m) k depends on the relative position m - n. `qk_cosine` computes
 the cosine matrix without rotation (content term only) and, with `offset`, after rotating the
 keys by R(-offset), where `offset` is the distance from the query token to the newline token
-(specification, M5). The rotation uses the half-split layout of `rotate_half` in Hugging Face
+(M5). The rotation uses the half-split layout of `rotate_half` in Hugging Face
 `apply_rotary_pos_emb`.
 
 With grouped-query attention, query head h uses key head h // (n_heads // n_kv_heads).
@@ -28,10 +29,10 @@ Twist criterion of C3. A row of the cosine matrix is one count i, and its argmax
 maximum cosine. Rows with i below the smallest width satisfy k > i for every k, and rows with i
 at or above the largest width satisfy it for no k, so the criterion is evaluated on the rows
 with min(widths) <= i < max(widths). On these rows a head passes when (1) the argmax lies at
-k > i on at least 70% of rows (specification), (2) the Spearman correlation between i and the
+k > i on at least 70% of rows, (2) the Spearman correlation between i and the
 argmax width is at least 0.8, so that the argmax follows the count, and (3) the QK map raises
 the maximum cosine to at least twice the residual-stream maximum c_res, c_qk >= 2 c_res
-(specification, `criterion="ratio"`). The gap fraction (c_qk - c_res) / (1 - c_res) is reported
+(`criterion="ratio"`). The gap fraction (c_qk - c_res) / (1 - c_res) is reported
 alongside and can replace (3) with `criterion="gap"` and a threshold of 1 / 3. The two thresholds
 agree at the residual-stream value of the paper, c_res = 0.25. The ratio criterion cannot be met
 when c_res exceeds 0.5.
@@ -175,6 +176,6 @@ def candidate_heads(results: dict, **thresholds) -> list[tuple[int, int]]:
 
     `results` maps (layer, head) to the output of `twist` computed with `resid_max`. Criterion
     (b), the attention to the previous newline as a function of k - i, has no numerical threshold
-    in the specification and is reported for inspection.
+    and is reported next to the criteria.
     """
     return [key for key, r in results.items() if passes_twist(r, **thresholds)]

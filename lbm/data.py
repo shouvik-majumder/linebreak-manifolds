@@ -22,7 +22,7 @@ a newline.
     next_len    character length of the next token that is not exactly "\\n", -1 if none
 
 A break point is a token with next_kind == 1. Tokens with next_kind == 2 are excluded from the
-break-point metrics and counted separately (specification, dataset step 4).
+break-point metrics and counted separately.
 """
 from __future__ import annotations
 

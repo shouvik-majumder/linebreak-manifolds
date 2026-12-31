@@ -2,7 +2,7 @@
 
 Writes, under the data directory:
     k<width>.npz            flat token table of the main documents at one width (data.flatten)
-    behavior_k<width>.npz   flat token table of the behaviour set (specification, M1)
+    behavior_k<width>.npz   flat token table of the behaviour set (M1)
     splits.json             {document index: [data seed, "fit" | "eval"]}
     audit.json              corpus size, remaining "@" characters, newline tokenisation audit
 """

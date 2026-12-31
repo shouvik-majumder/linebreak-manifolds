@@ -1,4 +1,4 @@
-"""Default parameters of the reproduction, taken from the specification (section c).
+"""Default parameters of the reproduction.
 
 The values here are the argparse defaults of `run.py` and the stage scripts.
 """
@@ -13,20 +13,20 @@ MODELS = {
     "Qwen/Qwen3-1.7B-Base": dict(n_layers=28, n_heads=16, n_kv_heads=8, d_model=2048),
 }
 
-# Line widths k = 20, 30, ..., 150 (14 widths). The paper uses k = 15, 20, ..., 150; the exact set
-# of the paper is unverified (specification, open question 6).
+# Line widths k = 20, 30, ..., 150 (14 widths). The width set of the paper, read as
+# k = 15, 20, ..., 150, is unverified.
 WIDTHS = list(range(20, 151, 10))
 BEHAVIOR_WIDTHS = list(range(20, 141, 20))
 MAX_COUNT = 150
 
 DOCS_PER_SET = 2000          # 1,000 fit and 1,000 evaluation documents per data seed
-N_SETS = 1                   # data seeds. The specification asks for 3, at three times the cost
+N_SETS = 1                   # data seeds (disjoint document sets). The cost of a run grows linearly with it
 BEHAVIOR_DOCS = 200
 MIN_LINES = 10               # at the widest width
 MAX_SEQ_LEN = 1024
 
 # Token subsamples stored per document. 28,000 wrapped documents (14 widths x 2,000) with 8 tokens
-# each give about 2 x 10^5 tokens, the size of the disk estimate in the specification.
+# each give about 2 x 10^5 tokens per stored layer.
 STORE_TOKENS_PER_DOC = 8
 SWEEP_TOKENS_PER_DOC = 1
 

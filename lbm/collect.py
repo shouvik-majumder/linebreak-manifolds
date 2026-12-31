@@ -4,9 +4,9 @@ One forward pass per batch of documents produces, for that width:
 
     sums        per layer, the sum and number of block outputs for each count c = 0 ... 150 and each
                 split (fit, eval). Means by (count, width) follow from the sums of all widths
-                without storing token-level activations (specification, M2)
+                without storing token-level activations (M2)
     head_sums   per layer, the sum of the concatenated head outputs (input of o_proj) for each
-                split, used for head mean-ablation at the same width (specification, I4)
+                split, used for head mean-ablation at the same width (I4)
     sweep       for every layer, the block outputs at `sweep_per_doc` random tokens per document,
                 for the held-out probes of the layer sweep
     store       for the selected layers, the block outputs at `store_per_doc` random tokens per
@@ -18,8 +18,8 @@ One forward pass per batch of documents produces, for that width:
 Every count statistic (sums, head_sums, sweep, store) excludes the first token of each document
 (position 0) and special tokens (count -1). In Qwen3-1.7B-Base the first token is an attention
 sink: at layers 2 to 25 its block output has a norm of about 14,700, against medians of 30 to 2,700
-for other tokens, so that a mean that includes it is dominated by it. With a prepended BOS token, the BOS token is position 0.
-The behaviour arrays cover all tokens.
+for other tokens, so that a mean that includes it is dominated by it. With a prepended BOS token,
+the BOS token is position 0. The behaviour arrays cover all tokens.
 
 Token-level tensors are stored in float16. Sums are accumulated in float64.
 """

@@ -14,8 +14,9 @@ from lbm import config as C
 
 def add_args(p: argparse.ArgumentParser) -> None:
     K.add_common(p)
-    # Layers 1 and 2 are the layers of the paper's probe and PCA (A4, A6), 5 is the best layer of
-    # the replication for Qwen3-8B, and 25 is at about 90% depth for the decision geometry (M7).
+    # Layers 1 and 2 are the layers of the paper's probe and PCA, 5 is the best layer of the
+    # replication for Qwen3-8B, and 25 lies at about 90% of the depth, where the paper analyses
+    # the break decision.
     p.add_argument("--store-layers", type=int, nargs="+", default=[1, 2, 5, 25])
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--sweep-per-doc", type=int, default=C.SWEEP_TOKENS_PER_DOC)

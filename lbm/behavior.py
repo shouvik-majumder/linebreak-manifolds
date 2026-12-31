@@ -1,4 +1,4 @@
-"""Newline prediction at break points, by line width and by line index (specification, M1).
+"""Newline prediction at break points, by line width and by line index (M1).
 
 A break point is a token whose next token is exactly "\\n" (next_kind == 1). Accuracy is the
 fraction of break points at which "\\n" is the top-1 prediction. Break points whose next token

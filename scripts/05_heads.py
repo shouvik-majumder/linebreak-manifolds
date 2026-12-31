@@ -15,14 +15,13 @@
     same width, at every position except the first), and of `--n-null` draws of the same number
     of random heads of that layer. The outcome is the mean P("\\n") at break points and at other
     tokens, on `--ablate-docs` evaluation documents per width. At most `--max-layers` layers are
-    ablated, those whose best candidate head has the largest value of the third criterion. For each document,
-    the input of every ablated layer l is computed by one forward pass, and the head sets of
-    layer l are evaluated `--batch-size` at a time by a forward pass over blocks l ...
-    (`lbm.model.run_suffix`).
+    ablated, those whose best candidate head has the largest value of the third criterion. For
+    each document, the input of every ablated layer l is computed by one forward pass, and the
+    head sets of layer l are evaluated `--batch-size` at a time by a forward pass over blocks
+    l ... (`lbm.model.run_suffix`).
 
-M6 (characters-remaining probes and the PCA of summed head outputs) and I5 (characters-remaining
-patching) are defined in `chars_remaining` below as a stub, because the specification leaves the
-set of heads and the probe construction open until (a) to (c) have been run.
+The characters-remaining analysis of the paper (section 3.2) is not implemented. `chars_remaining`
+below is a placeholder that raises NotImplementedError.
 
 Writes results/<model>/heads/.
 """
@@ -53,14 +52,13 @@ def add_args(p: argparse.ArgumentParser) -> None:
 
 
 def chars_remaining(*args, **kwargs):
-    """Characters-remaining analysis of the candidate heads (M6, I5). Not implemented.
+    """Characters-remaining analysis of the candidate heads (paper section 3.2). Not implemented.
 
-    Planned inputs: block outputs at tokens with k - i < 40, the candidate heads of (a) to (c),
-    and their outputs (input of o_proj). Planned outputs: a ridge probe for k - i, the projection
-    of each head's residual contribution (heads.head_output_projection) on the probe direction as
-    a function of k - i (A20), the PCA of the summed head outputs (A21, reference 92% in the top
-    2 PCs), and P("\\n") after patching the characters-remaining subspace at the last token of
-    prompts that end at a break point (A22, I5).
+    The analysis of the paper consists of a probe for k - i on tokens with k - i < 40, the
+    projection of each head's residual contribution (heads.head_output_projection) on the probe
+    direction as a function of k - i, the PCA of the summed head outputs (92% of the variance in
+    the top 2 PCs in the paper), and P("\\n") after patching the characters-remaining subspace at
+    the last token of prompts that end at a break point.
     """
     raise NotImplementedError
 

@@ -5,7 +5,7 @@
                         draws are independent, so that row order carries no information and the
                         offset profile of their cosine matrix is flat up to sampling noise
     smooth_monotone     a smooth curve whose coordinates are monotone in count, so that it has
-                        curvature and no oscillation (specification, Nulls and error bars)
+                        curvature and no oscillation
     random_subspace     random orthonormal k-dimensional subspaces of the activation space
     pc_band_subspace    principal components i ... j of the same means, the `pc_plane` control
                         of `circular-features/cf/intervene.py` extended to k dimensions
@@ -34,8 +34,8 @@ def smooth_monotone(M: np.ndarray, rng: np.random.Generator, n_dims: int = 6,
     a Gaussian kernel of width `smooth` counts, centred, and rescaled so that its variance equals
     the variance of the corresponding PC of M. The coordinates are placed along the top PC
     directions of M. Because monotone coordinates are correlated, the PC spectrum of the curve
-    matches the spectrum of M only approximately [construction of this implementation, the
-    specification leaves it open].
+    matches the spectrum of M only approximately. The construction is a choice of this
+    implementation.
     """
     n = len(M)
     p = pca(M, n_dims)
