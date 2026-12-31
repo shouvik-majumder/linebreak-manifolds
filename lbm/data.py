@@ -33,6 +33,7 @@ from pathlib import Path
 
 import numpy as np
 
+# Default location of the dataset in the Hugging Face hub cache.
 WIKITEXT_DIR = Path.home() / ".cache" / "huggingface" / "hub" / "datasets--Salesforce--wikitext"
 
 LABEL_KEYS = ("count", "width", "remaining", "line", "next_kind", "next_len")

@@ -45,7 +45,7 @@ def add_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--min-frac-positive", type=float, default=0.7)
     p.add_argument("--min-spearman", type=float, default=0.8)
     p.add_argument("--criterion", choices=["ratio", "gap"], default="ratio",
-                   help="third twist criterion: c_qk >= 2 c_res (specification) or the gap fraction")
+                   help="third twist criterion: c_qk >= 2 c_res (ratio) or the gap fraction")
     p.add_argument("--min-ratio", type=float, default=2.0)
     p.add_argument("--min-gap-fraction", type=float, default=1 / 3)
     p.add_argument("--dtype", default="bfloat16")
